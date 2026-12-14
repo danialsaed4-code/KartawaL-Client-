@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "kartawal",
+  "version": "${version}",
+  "name": "KartawaL Client",
+  "description": "Visuals client with a glass menu",
+  "icon": "assets/kartawal/textures/avatar.png",
+  "environment": "client",
+  "entrypoints": { "client": ["com.kartawal.client.KartawalClient"] },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
