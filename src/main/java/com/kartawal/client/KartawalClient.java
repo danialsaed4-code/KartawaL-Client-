@@ -8,9 +8,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.ActionResult;
@@ -37,7 +40,24 @@ public final class KartawalClient implements ClientModInitializer {
                 dispatcher.register(ClientCommandManager.literal("kw").executes(ctx -> {
                     openRequested = true;
                     return 1;
-                })));
+                }).then(ClientCommandManager.literal("reset").executes(ctx -> {
+                    Config.menuX = Float.NaN;
+                    Config.menuY = Float.NaN;
+                    Config.menuScale = 0f;
+                    for (HudPart part : HudPart.values()) part.reset();
+                    Config.save();
+                    return 1;
+                }))));
+
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!(screen instanceof ChatScreen)) return;
+            ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
+                    click.button() != 0 || !HudEditor.press(click.x(), click.y()));
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, click) -> !HudEditor.release());
+            ScreenEvents.afterRender(screen).register((s, ctx, mouseX, mouseY, delta) ->
+                    HudEditor.render(ctx, mouseX, mouseY));
+            ScreenEvents.remove(screen).register(s -> HudEditor.release());
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean pressed = false;

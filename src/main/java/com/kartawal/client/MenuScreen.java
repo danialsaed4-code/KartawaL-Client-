@@ -23,30 +23,34 @@ public final class MenuScreen extends Screen {
     private static final int CARD_H = 56;
     private static final Identifier AVATAR = Identifier.of("kartawal", "textures/avatar.png");
 
-    private static float offsetX;
-    private static float offsetY;
-
     private String query = "";
     private boolean dragging;
+    private int resizeEdges;
     private double grabX;
     private double grabY;
+    private float startX, startY, startW, startH;
 
     public MenuScreen() {
         super(Text.literal("KartawaL Client"));
     }
 
+    private float maxScale() {
+        return Math.min((width - 4f) / W, (height - 4f) / H);
+    }
+
     private float scale() {
-        return Math.min(0.55f, Math.min((width - 8f) / W, (height - 8f) / H));
+        float wanted = Config.menuScale > 0 ? Config.menuScale : 0.55f;
+        return Math.min(wanted, maxScale());
     }
 
     private float left() {
-        float s = scale();
-        return Math.max(0, Math.min(width - W * s, (width - W * s) / 2f + offsetX));
+        float free = Math.max(0, width - W * scale());
+        return Float.isNaN(Config.menuX) ? free / 2 : Math.max(0, Math.min(free, Config.menuX));
     }
 
     private float top() {
-        float s = scale();
-        return Math.max(0, Math.min(height - H * s, (height - H * s) / 2f + offsetY));
+        float free = Math.max(0, height - H * scale());
+        return Float.isNaN(Config.menuY) ? free / 2 : Math.max(0, Math.min(free, Config.menuY));
     }
 
     private List<Module> visibleModules() {
@@ -147,6 +151,16 @@ public final class MenuScreen extends Screen {
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (click.button() != 0) return false;
+        startX = left();
+        startY = top();
+        startW = W * scale();
+        startH = H * scale();
+        resizeEdges = Resize.edges(click.x(), click.y(), startX, startY, startW, startH);
+        if (resizeEdges != 0) {
+            grabX = click.x() - ((resizeEdges & Resize.RIGHT) != 0 ? startX + startW : startX);
+            grabY = click.y() - ((resizeEdges & Resize.BOTTOM) != 0 ? startY + startH : startY);
+            return true;
+        }
         double mx = (click.x() - left()) / scale();
         double my = (click.y() - top()) / scale();
         if (inside(mx, my, 7, 462, 153, 34)) {
@@ -168,10 +182,8 @@ public final class MenuScreen extends Screen {
         }
         if (inside(mx, my, 0, 0, SIDE, 60)) {
             dragging = true;
-            offsetX = left() - (width - W * scale()) / 2f;
-            offsetY = top() - (height - H * scale()) / 2f;
-            grabX = click.x() - offsetX;
-            grabY = click.y() - offsetY;
+            grabX = click.x() - startX;
+            grabY = click.y() - startY;
             return true;
         }
         return false;
@@ -179,15 +191,25 @@ public final class MenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
+        if (resizeEdges != 0) {
+            Resize.Result r = Resize.apply(resizeEdges, click.x() - grabX, click.y() - grabY,
+                    startX, startY, startW, startH, W, H, 0.2f, maxScale());
+            Config.menuScale = r.scale();
+            Config.menuX = r.x();
+            Config.menuY = r.y();
+            return true;
+        }
         if (!dragging) return false;
-        offsetX = (float) (click.x() - grabX);
-        offsetY = (float) (click.y() - grabY);
+        Config.menuX = (float) (click.x() - grabX);
+        Config.menuY = (float) (click.y() - grabY);
         return true;
     }
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (dragging || resizeEdges != 0) Config.save();
         dragging = false;
+        resizeEdges = 0;
         return true;
     }
 
